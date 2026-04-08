@@ -1,0 +1,21 @@
+{
+  "name": "@context-pnpm/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "context-pnpm": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@context-pnpm/analyzer": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "oxlint": "^0.4.4",
+    "typescript": "^5.4.5",
+    "vitest": "^1.6.0"
+  }
+}
