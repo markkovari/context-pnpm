@@ -199,29 +199,17 @@ score = (total_tokens − surface_tokens) × importer_count
 
 **Extract when `score > 60`** — that's the overhead of a `package.json` + `index.ts` boilerplate. If the savings don't beat that threshold, the tool says "don't bother".
 
-### Why file size alone tells you nothing
+### What the data shows (across 26 files, 4 real codebases)
 
-![tokens vs score](docs/img/plot1_tokens_vs_score.svg)
+**File size is a poor predictor (R² = 0.175).** TanStack's `types.ts` is 10,521 tokens but scores only 3,128 — 98% of it is exported surface. `utils(trpc)` at 692 tokens scores 3,492 because its implementation body is large and 18 files import it.
 
-R² = 0.175. TanStack's `types.ts` is 10,521 tokens but scores only 3,128 — 98% of it is surface. `utils(trpc)` at 692 tokens scores 3,492 because its hidden implementation body is large and 18 files import it.
+**Importer count alone is equally poor (R² = 0.147).** `jsonlStreamProducer` has 3 importers but scores 8,088 because each import pulls in ~2,696 hidden tokens. `types.ts` has 17 importers but a near-zero score.
 
-### Why importer count alone isn't enough either
-
-![importers vs score](docs/img/plot2_importers_vs_score.svg)
-
-R² = 0.147. `jsonlStreamProducer` has only 3 importers but scores 8,088 because each import pulls in ~2,696 hidden tokens. `types.ts` has 17 importers but a near-zero score.
-
-### Hidden tokens is the strongest single predictor
-
-![hidden tokens vs score](docs/img/plot3_hidden_tokens_vs_score.svg)
-
-R² = 0.414 — but still only explains ~41% of variance. Score is multiplicative (`hidden × importers`), not linear on either factor alone. Both dimensions matter.
+**Hidden tokens (implementation body) is the strongest single predictor (R² = 0.414)** — but score is multiplicative (`hidden × importers`), not linear on either factor alone. Both dimensions matter. The formula is exact by definition.
 
 ### Break-even: when does extraction pay off?
 
-![break-even](docs/img/plot4_breakeven.svg)
-
-Once a file has more than 60 hidden tokens, even a **single importer** justifies extraction. The curve is `ceil(60 / hidden_tokens)`.
+Once a file has more than 60 hidden tokens, even a **single importer** justifies extraction (`ceil(60 / hidden_tokens)`).
 
 | Hidden tokens | Min importers needed |
 |---:|---:|
@@ -266,4 +254,4 @@ pnpm test                 # 45 tests
 pnpm -r run typecheck     # tsc --noEmit across all packages
 ```
 
-See [CLAUDE.md](./CLAUDE.md) for architecture details and [docs/conclusions.md](./docs/conclusions.md) for the full analysis with plots.
+See [CLAUDE.md](./CLAUDE.md) for architecture details.
