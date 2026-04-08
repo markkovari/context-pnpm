@@ -1,0 +1,10 @@
+{
+  "name": "@sample-app/core",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A sample TypeScript app used as a fixture for scaffolder integration tests",
+  "devDependencies": {
+    "typescript": "^5.4.5"
+  }
+}

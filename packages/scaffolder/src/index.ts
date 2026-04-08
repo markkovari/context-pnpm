@@ -1,0 +1,5 @@
+export { generatePackageSpecs } from './generator.ts'
+export { computeRewrites, computeRewritesForSpec } from './rewriter.ts'
+export { formatDiff, countOperations } from './diff.ts'
+export type { PackageSpec, GeneratedFile } from './generator.ts'
+export type { FileRewrite } from './rewriter.ts'

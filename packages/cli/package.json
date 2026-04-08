@@ -11,7 +11,8 @@
   },
   "dependencies": {
     "@context-pnpm/analyzer": "workspace:*",
-    "@context-pnpm/estimator": "workspace:*"
+    "@context-pnpm/estimator": "workspace:*",
+    "@context-pnpm/scaffolder": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",

@@ -54,6 +54,9 @@ importers:
       '@context-pnpm/estimator':
         specifier: workspace:*
         version: link:../estimator
+      '@context-pnpm/scaffolder':
+        specifier: workspace:*
+        version: link:../scaffolder
     devDependencies:
       '@types/node':
         specifier: ^20.14.0
@@ -73,6 +76,28 @@ importers:
       '@context-pnpm/analyzer':
         specifier: workspace:*
         version: link:../analyzer
+    devDependencies:
+      '@types/node':
+        specifier: ^20.14.0
+        version: 20.19.39
+      oxlint:
+        specifier: ^0.4.4
+        version: 0.4.4
+      typescript:
+        specifier: ^5.4.5
+        version: 5.9.3
+      vitest:
+        specifier: ^1.6.0
+        version: 1.6.1(@types/node@20.19.39)
+
+  packages/scaffolder:
+    dependencies:
+      '@context-pnpm/analyzer':
+        specifier: workspace:*
+        version: link:../analyzer
+      '@context-pnpm/estimator':
+        specifier: workspace:*
+        version: link:../estimator
     devDependencies:
       '@types/node':
         specifier: ^20.14.0
