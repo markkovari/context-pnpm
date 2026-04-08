@@ -1,0 +1,103 @@
+# Benchmarks — real-world monorepo analysis
+
+Run against shallow clones of three popular TypeScript monorepos using:
+```
+node packages/cli/src/index.ts analyze <path>
+node packages/cli/src/index.ts estimate <path>
+```
+
+Date: 2026-04-08 | Tool version: context-pnpm @ main
+
+---
+
+## tRPC — `packages/server/src`
+
+| Metric | Value |
+|---|---|
+| Files analysed | 89 |
+| Extraction candidates | 56 (63%) |
+| Not worth extracting | 33 (37%) |
+| **Tokens saved / session** | **68,572** |
+| Approx. cost saved / session | $0.21 (@ $3/Mtok Claude Sonnet) |
+
+### Top 10 candidates by savings
+
+| File | Tokens | Importers | Score | Package |
+|---|---:|---:|---:|---|
+| `unstable-core-do-not-import/procedureBuilder.ts` | 4,386 | 5 | 8,260 | `@trpc/unstable-core-do-not-import` |
+| `unstable-core-do-not-import/stream/jsonlStreamProducer.ts` | 3,978 | 3 | 8,088 | `@trpc/unstable-core-do-not-import` |
+| `unstable-core-do-not-import.ts` | 593 | 11 | 6,523 | `@trpc/unstable-core-do-not-import` |
+| `unstable-core-do-not-import/router.ts` | 3,657 | 7 | 4,921 | `@trpc/unstable-core-do-not-import` |
+| `unstable-core-do-not-import/types.ts` | 1,231 | 12 | 4,452 | `@trpc/unstable-core-do-not-import` |
+| `unstable-core-do-not-import/http/contentType.ts` | 1,944 | 2 | 3,628 | `@trpc/unstable-core-do-not-import` |
+| `unstable-core-do-not-import/utils.ts` | 692 | 18 | 3,492 | `@trpc/unstable-core-do-not-import` |
+| `unstable-core-do-not-import/transformResult.ts` | 1,163 | 5 | 3,225 | `@trpc/unstable-core-do-not-import` |
+| `unstable-core-do-not-import/stream/sseProducer.ts` | 2,765 | 3 | 2,193 | `@trpc/unstable-core-do-not-import` |
+| `adapters/node-http/incomingMessageToRequest.ts` | 1,100 | 3 | 1,842 | `@trpc/adapters` |
+
+**Observation:** tRPC's `unstable-core-do-not-import/` is a deep internal module with 56 files that fan out across the package. Most files are large (800–5,000 tokens) and imported by 2–18 consumers simultaneously — exactly the profile that benefits most from extraction.
+
+---
+
+## TanStack Query — `packages/query-core/src`
+
+| Metric | Value |
+|---|---|
+| Files analysed | 31 |
+| Extraction candidates | 20 (65%) |
+| Not worth extracting | 11 (35%) |
+| **Tokens saved / session** | **34,155** |
+| Approx. cost saved / session | $0.10 (@ $3/Mtok Claude Sonnet) |
+
+### Top 10 candidates by savings
+
+| File | Tokens | Importers | Score | Package |
+|---|---:|---:|---:|---|
+| `query.ts` | 4,980 | 9 | 6,858 | `@tanstack/query` |
+| `utils.ts` | 3,245 | 17 | 6,256 | `@tanstack/utils` |
+| `queryClient.ts` | 4,174 | 13 | 4,342 | `@tanstack/query` |
+| `queryObserver.ts` | 5,528 | 4 | 3,716 | `@tanstack/query` |
+| `types.ts` | 10,521 | 17 | 3,128 | `@tanstack/query` |
+| `mutation.ts` | 2,397 | 6 | 1,920 | `@tanstack/query` |
+| `mutationCache.ts` | 1,728 | 3 | 1,767 | `@tanstack/query` |
+| `queryCache.ts` | 1,447 | 3 | 1,473 | `@tanstack/query` |
+| `timeoutManager.ts` | 1,152 | 4 | 1,216 | `@tanstack/query` |
+| `thenable.ts` | 751 | 3 | 972 | `@tanstack/query` |
+
+**Observation:** `types.ts` is 10,521 tokens — the single largest file — but its surface/total ratio is very tight (10,337/10,521 = 98%), so it contributes only 3,128 to the score despite 17 importers. Files with large hidden implementation (`query.ts`, `utils.ts`) score higher even at lower token counts. `utils.ts` in particular (17 importers, only 368 implementation tokens hidden) would immediately be a viable extraction.
+
+---
+
+## Radix UI Primitives — `packages/`
+
+| Metric | Value |
+|---|---|
+| Files analysed | 131 |
+| Extraction candidates | 5 (4%) |
+| Not worth extracting | 126 (96%) |
+| **Tokens saved / session** | **1,591** |
+| Approx. cost saved / session | $0.005 (@ $3/Mtok Claude Sonnet) |
+
+### Extraction candidates
+
+| File | Tokens | Importers | Score | Package |
+|---|---:|---:|---:|---|
+| `react/radio-group/src/radio.tsx` | 1,429 | 1 | 1,361 | `@radix-ui/react` |
+| `react/collection/src/ordered-dictionary.ts` | 3,311 | 1 | 239 | `@radix-ui/react` |
+| `react/scroll-area/src/use-state-machine.tsx` | 185 | 1 | 111 | `@radix-ui/react` |
+| `react/presence/src/use-state-machine.ts` | 185 | 1 | 111 | `@radix-ui/react` |
+| `core/primitive/src/primitive.tsx` | 523 | 1 | 69 | `@radix-ui/core` |
+
+**Observation:** Radix UI is already extremely well-decomposed — 131 files across ~30 packages, each with 1–5 files and very few cross-package imports. The 5 candidates are all imported by only 1 file (score barely clears the 60-token overhead threshold). This confirms the tool gives the right answer: "almost nothing to extract" on a well-structured monorepo.
+
+---
+
+## Summary
+
+| Repo | Files | Candidates | Savings/session |
+|---|---:|---:|---:|
+| tRPC `server/src` | 89 | 56 (63%) | **68,572 tkn** |
+| TanStack Query `query-core/src` | 31 | 20 (65%) | **34,155 tkn** |
+| Radix UI `packages/` | 131 | 5 (4%) | **1,591 tkn** |
+
+**Key finding:** The tool correctly distinguishes between codebases that would benefit from extraction (tRPC, TanStack) and one that is already well-decomposed (Radix). The Jaccard-based threshold in ADR-008 is not a magic number — it naturally resolves to "don't bother" when a file has only 1 importer, no matter how large it is.
