@@ -60,29 +60,29 @@ npx context-pnpm verify    <path>
 npx context-pnpm rebalance <path>
 ```
 
-## Is it worth running?
+## When is it worth running?
 
-**`analyze` + `estimate` are read-only and take ~2 seconds.** Run them on any codebase to see whether there's a problem worth fixing.
+**Always worth running `analyze` + `estimate`** — they're read-only, take ~2 seconds, and give you a definitive answer. The tool will tell you "nothing to do" if your codebase is already clean (Radix UI gets zero candidates). If there's waste, you'll see exactly how much.
 
-**Apply the scaffold** when:
-- Score per candidate is well above 500 (meaningful savings, not marginal)
-- The file is stable — not under active refactoring
-- You run AI sessions against the codebase regularly
+**Worth applying the scaffold** when all three are true:
+- The file is shared infrastructure that rarely changes (logger, DB client, config, HTTP client)
+- It's imported by 3+ other files
+- You use AI coding tools on this codebase regularly
 
-**Don't apply** when:
-- The file is changing frequently
-- You only have 1–2 importers per candidate
-- The codebase is already decomposed (the tool will tell you this)
+**Not worth applying** when:
+- The file is under active refactoring — wait until the shape stabilises
+- It's only imported by 1–2 files — savings won't cover the overhead
+- Scores are all below 500 — marginal gains aren't worth the maintenance cost
 
-The extraction adds a small maintenance cost: an `index.ts` re-export layer and an extra package in `pnpm-workspace.yaml`. For stable shared infrastructure (loggers, DB clients, config loaders) this cost is negligible. For rapidly evolving modules, wait until the shape stabilises.
+The trade-off: extraction adds a thin `index.ts` re-export layer per package. For stable shared infrastructure this is set-and-forget. For fast-moving modules it's friction you don't want.
 
-| Situation | Expected result |
+| Situation | What the tool says |
 |---|---|
-| Monolithic `src/` with shared utilities imported everywhere | High candidate count, large savings |
-| Service with one deep internal module (like tRPC's `unstable-core-do-not-import`) | Many candidates, high per-file scores |
-| Already-decomposed monorepo (like Radix UI) | Few or zero candidates — confirms good structure |
-| A file with 1 importer, no matter how large | Score below threshold — correctly not recommended |
-| A type-declaration file (types.ts, interfaces.ts) | Near-zero score regardless of size |
+| Monolithic `src/` with widely-imported utilities | High candidate count, large savings — act on it |
+| One deep internal module with many consumers (like tRPC's `unstable-core`) | High per-file scores — strong extraction case |
+| Already-decomposed monorepo (like Radix UI) | Zero or few candidates — confirms good structure |
+| A large file with only 1 importer | Below threshold — correctly skipped |
+| A type-declaration file (types.ts, interfaces.ts) | Near-zero score — types are almost entirely surface |
 
 ---
 
