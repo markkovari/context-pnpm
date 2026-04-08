@@ -10,7 +10,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@context-pnpm/analyzer": "workspace:*"
+    "@context-pnpm/analyzer": "workspace:*",
+    "@context-pnpm/estimator": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",
