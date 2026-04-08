@@ -120,6 +120,8 @@ score = (total_tokens − surface_tokens) × importer_count
 
 **Extract when `score > 60`** — that's the overhead of a `package.json` + `index.ts` boilerplate.
 
+The `estimate` command reports **net savings**: each candidate's `score − 60` is summed to give `totalSavingsPerSession`. The `analyze` command shows raw scores. The two commands use the same underlying number; `estimate` just deducts the per-package overhead from each candidate before summing.
+
 ### OLS regression results
 
 ![tokens vs score](img/plot1_tokens_vs_score.svg)
@@ -138,15 +140,15 @@ score = (total_tokens − surface_tokens) × importer_count
 
 ![break-even](img/plot4_breakeven.svg)
 
-Once a file has more than 60 hidden tokens, even a **single importer** justifies extraction (`ceil(60 / hidden_tokens)`).
+Once a file has **more than 60** hidden tokens, a single importer is enough to justify extraction. The threshold is strict (`score > 60`, not `≥`), so the minimum importer count is `ceil(61 / hidden_tokens)` for integer arithmetic — a file with exactly 60 hidden tokens needs 2 importers (60×2=120 > 60), not 1.
 
-| Hidden tokens | Min importers needed |
-|---:|---:|
-| 10 | 6 |
-| 20 | 3 |
-| 30 | 2 |
-| 60 | 1 |
-| 100+ | 1 |
+| Hidden tokens | Min importers needed | Reasoning |
+|---:|---:|---|
+| 10 | 7 | 10×7=70 > 60; 10×6=60 — not strictly greater |
+| 20 | 4 | 20×4=80 > 60; 20×3=60 — not strictly greater |
+| 30 | 3 | 30×3=90 > 60; 30×2=60 — not strictly greater |
+| 60 | 2 | 60×2=120 > 60; 60×1=60 — not strictly greater |
+| 61+ | 1 | 61×1=61 > 60 ✓ |
 
 ### Quick estimate without running the tool
 
