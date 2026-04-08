@@ -1,30 +1,44 @@
 # context-pnpm
 
-**Measure and eliminate the token tax your TypeScript codebase charges AI coding assistants.**
+Every file your AI assistant reads to understand a dependency is loaded in full — including implementation details it will never use. For a busy utility module, that's thousands of tokens of waste, on every session, across every file that imports it.
 
-Every time Claude Code (or any AI assistant) reads a file to understand a dependency, it ingests the entire implementation — private helpers, internal state, re-exported types, comments — even if the caller only ever uses two exported functions. Multiply that by how often the file is imported across your codebase and across sessions, and the wasted context adds up fast.
+**`context-pnpm` finds those files, tells you exactly how many tokens they're costing per session, and optionally extracts them into workspace packages with minimal public APIs** — so future sessions read only what they actually need.
 
-`context-pnpm` measures that waste precisely, ranks your files by how much they over-expose, and scaffolds pnpm workspace packages with minimal public APIs — so future sessions read only what they actually need.
+## What this tool does
 
-## The problem
+- **Finds over-exposed files** — scans your TypeScript codebase for files where the implementation body dwarfs the public API, and those files are imported widely
+- **Quantifies the cost** — shows tokens wasted per AI session per file, so you can prioritise what to fix
+- **Fixes it automatically** — scaffolds pnpm workspace packages with minimal re-export surfaces, rewrites all import paths, updates `pnpm-workspace.yaml`
 
-One utility file:
+All mutation commands are **dry-run by default**. Nothing is written without `--apply`.
+
+## Run it as a Claude Code hook
+
+Wire `estimate` as a `SessionStart` hook to automatically surface context-bloat whenever you open a session:
+
+```json
+// .claude/settings.json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "npx context-pnpm estimate . 2>/dev/null | grep -E 'Total|No extraction'"
+          }
+        ]
+      }
+    ]
+  }
+}
 ```
-totalTokens   = 1,000
-surfaceTokens =    80  (the two functions callers actually use)
-importerCount =    10  (files that import it)
 
-tokens wasted per session = (1000 - 80) × 10 = 9,200
-```
+If the codebase is clean, you see: `No extraction candidates`. If it has drifted, you see the token savings waiting to be unlocked — before you've written a single line of code.
 
-After extraction into a workspace package with a minimal `index.ts`:
-```
-tokens per session = 80 × 10 = 800   (12× reduction)
-```
+For CI, add a pre-commit git hook or a `PreToolUse` hook that warns when a newly-created file crosses the extraction threshold.
 
-The extraction threshold is `score > 60` — the overhead of a `package.json` + `index.ts` boilerplate in tokens. If the savings don't beat that threshold, the tool says "don't bother".
-
-## Commands
+## Quick start
 
 ```bash
 # Rank all files by extraction value (dry-run, safe to run anywhere)
@@ -44,93 +58,35 @@ npx context-pnpm verify    <path>
 
 # Identify merge/split/inline/extract opportunities on an existing workspace
 npx context-pnpm rebalance <path>
-npx context-pnpm rebalance <path> --apply   # executes EXTRACT actions
 ```
 
-All mutation commands are **dry-run by default**. Nothing is written without `--apply`.
+## Is it worth running?
 
-## How it works
+**`analyze` + `estimate` are read-only and take ~2 seconds.** Run them on any codebase to see whether there's a problem worth fixing.
 
-**Score** per file: `(totalTokens − surfaceTokens) × importerCount`
+**Apply the scaffold** when:
+- Score per candidate is well above 500 (meaningful savings, not marginal)
+- The file is stable — not under active refactoring
+- You run AI sessions against the codebase regularly
 
-- `totalTokens` — full file token count via tiktoken cl100k_base
-- `surfaceTokens` — only the lines that constitute exported declarations
-- `importerCount` — number of files that import this file
+**Don't apply** when:
+- The file is changing frequently
+- You only have 1–2 importers per candidate
+- The codebase is already decomposed (the tool will tell you this)
 
-**Extract** when `score > 60` (package overhead: `package.json` + `index.ts` boilerplate ≈ 60 tokens).
+The extraction adds a small maintenance cost: an `index.ts` re-export layer and an extra package in `pnpm-workspace.yaml`. For stable shared infrastructure (loggers, DB clients, config loaders) this cost is negligible. For rapidly evolving modules, wait until the shape stabilises.
 
-The scaffold generates:
-- `packages/<name>/src/index.ts` — re-exports only the symbols actually used externally
-- `packages/<name>/package.json` — with `workspace:*` deps if the package imports another candidate
-- `packages/<name>/tsconfig.json` — extends root `tsconfig.base.json`
-
-Import paths in consuming files are rewritten from relative (`../utils/format.ts`) to package specifiers (`@my-app/utils`).
-
-Package names are derived from the target project's own `package.json` name field — no configuration needed.
-
----
-
-## What actually drives token waste
-
-Analysis across 26 files from 4 codebases shows that **file size is a poor predictor** of extraction value. The score formula captures the real driver: hidden implementation body × fan-out.
-
-### File size vs. score (R² = 0.175)
-
-![tokens vs score](docs/img/plot1_tokens_vs_score.svg)
-
-TanStack's `types.ts` is 10,521 tokens — the largest file in the dataset — but scores only 3,128 because 98% of it is exported declarations (surface). Meanwhile `utils(trpc)` at 692 tokens scores 3,492 because its implementation body is large relative to its public surface, and 18 files import it.
-
-### Importer count vs. score (R² = 0.147)
-
-![importers vs score](docs/img/plot2_importers_vs_score.svg)
-
-Fan-out alone is equally weak. `jsonlStreamProducer` has only 3 importers but scores 8,088 because each import pulls in ~2,696 hidden tokens. More importers don't guarantee high score if the file is mostly surface.
-
-### Hidden tokens vs. score (R² = 0.414)
-
-![hidden tokens vs score](docs/img/plot3_hidden_tokens_vs_score.svg)
-
-Hidden tokens per importer is the strongest single predictor — but score is multiplicative (`hidden × importers`), so neither variable alone explains more than ~41% of variance. Both factors matter.
-
-### Break-even: minimum importers needed
-
-![break-even](docs/img/plot4_breakeven.svg)
-
-Once `hidden_tokens > 60`, even a **single importer** justifies extraction. The curve is `ceil(60 / hidden_tokens)`. All real data points fall in the EXTRACT zone.
-
-**Lookup table** — minimum importers needed before extraction pays off:
-
-| Hidden tokens | Min importers |
-|---:|---:|
-| 10 | 6 |
-| 20 | 3 |
-| 30 | 2 |
-| 60 | 1 |
-| 100+ | 1 |
-
-### Prediction model
-
-For a file you haven't analysed yet:
-
-```
-predicted_score ≈ file_tokens × hidden_ratio × importer_count
-
-typical hidden_ratio by file type:
-  service / client / adapter files:    60–90%
-  utility / helper files:              50–80%
-  type declaration files (types.ts):    2–10%
-  index / barrel files (index.ts):      0–20%
-```
-
-A 1,000-token service file at 70% hidden ratio imported by 5 files has a predicted score of `700 × 5 = 3,500` — well above the 60-token threshold.
+| Situation | Expected result |
+|---|---|
+| Monolithic `src/` with shared utilities imported everywhere | High candidate count, large savings |
+| Service with one deep internal module (like tRPC's `unstable-core-do-not-import`) | Many candidates, high per-file scores |
+| Already-decomposed monorepo (like Radix UI) | Few or zero candidates — confirms good structure |
+| A file with 1 importer, no matter how large | Score below threshold — correctly not recommended |
+| A type-declaration file (types.ts, interfaces.ts) | Near-zero score regardless of size |
 
 ---
 
 ## Benchmarks — real-world monorepos
-
-Run against shallow clones of three popular TypeScript open-source monorepos and two synthetic fixtures.
-
-### Summary
 
 | Codebase | Files | Candidates | Saves / session |
 |---|---:|---:|---:|
@@ -143,8 +99,6 @@ Run against shallow clones of three popular TypeScript open-source monorepos and
 
 Pricing reference: Claude Sonnet input at $3 / 1M tokens.
 
-#### Tokens saved per session
-
 ```
 tRPC server/src       ████████████████████████████████████████████████  68,572
 TanStack query-core   ████████████████████████                          34,155
@@ -155,25 +109,10 @@ decomposed-app        ·                                                      0
                       0        10k       20k       30k       40k       70k
 ```
 
-#### Extraction rate (% of files worth extracting)
-
-```
-TanStack query-core   █████████████████████████████████████████████████████  65%
-tRPC server/src       ████████████████████████████████████████████████████   63%
-monolith fixture      ████████████████████                                   30%
-sample-app            ████████████                                           20%
-Radix UI packages     ███                                                     4%
-decomposed-app        ·                                                       0%
-                      0%                  25%                 50%           65%
-```
-
----
-
-### tRPC — 68,572 tokens/session saved (~$0.21/session)
+<details>
+<summary>tRPC — 68,572 tokens/session (~$0.21/session)</summary>
 
 `unstable-core-do-not-import/` is a deep internal module — 56 files that fan out to 2–18 consumers each. Every adapter file that gets read by an AI session drags in the full internals of the procedure builder, router, and streaming infrastructure, even when it only needs one or two types.
-
-Top 5 candidates by score:
 
 ```
 procedureBuilder.ts         ████████████████████████████████████████  8,260
@@ -192,15 +131,14 @@ types.ts                    █████████████████�
 | `unstable-core-do-not-import/router.ts` | 3,657 | 7 | 4,921 |
 | `unstable-core-do-not-import/types.ts` | 1,231 | 12 | 4,452 |
 
-**Use case:** An AI assistant working on a tRPC adapter currently reads ~4,000 tokens of procedure-builder internals it never touches. After extraction, it reads only the ~200-token surface of each package.
+An AI assistant working on a tRPC adapter currently reads ~4,000 tokens of procedure-builder internals it never touches. After extraction, it reads only the ~200-token surface of each package.
 
----
+</details>
 
-### TanStack Query — 34,155 tokens/session saved (~$0.10/session)
+<details>
+<summary>TanStack Query — 34,155 tokens/session (~$0.10/session)</summary>
 
 `query-core` is a tightly interconnected graph — 31 files, 20 of which are heavily cross-imported. `utils.ts` alone is imported by 17 files; `queryClient.ts` by 13. Because the implementation bodies are large relative to their public APIs, the hidden-token cost is substantial.
-
-Top 5 candidates by score:
 
 ```
 query.ts          ██████████████████████████████████████████████████  6,858
@@ -211,59 +149,109 @@ types.ts          ████████████████████�
                   0      1k     2k     3k     4k     5k     7k
 ```
 
-Notable: `types.ts` is the largest file (10,521 tokens) but scores fifth because 98% of it is surface — almost no hidden implementation. `utils.ts` scores second despite being half the size, because its implementation body is large relative to what callers use.
+`types.ts` is the largest file (10,521 tokens) but scores fifth because 98% of it is surface. `utils.ts` scores second despite being half the size, because its implementation body is large relative to what callers use.
 
-**Use case:** A developer building a custom query framework reads `queryClient.ts` + `query.ts` + `utils.ts` on every session — roughly 12,400 tokens to access ~500 tokens of public API.
+</details>
 
----
+<details>
+<summary>Radix UI — 1,591 tokens/session (already well-decomposed)</summary>
 
-### Radix UI — 1,591 tokens/session saved (~$0.005/session)
-
-Only 5 candidates from 131 files, all with a single importer. This is the **correct answer** — Radix UI is already extensively decomposed into ~30 packages with 1–5 files each and minimal internal coupling.
+Only 5 candidates from 131 files, all with a single importer. Radix UI is already extensively decomposed into ~30 packages with 1–5 files each and minimal internal coupling. This is the **correct answer** — the tool should say "nothing to do" on a well-structured monorepo, and it does.
 
 ```
 Scores > 60 (extract):  ██ 5 files
 Scores ≤ 60 (skip):     ████████████████████████████████████████████████████████████████ 126 files
 ```
 
-**Use case / validation:** If you run this tool on a well-structured monorepo, it should say "nothing to do". Radix confirms this.
+</details>
 
----
+<details>
+<summary>Synthetic fixtures — two deliberate extremes</summary>
 
-### Synthetic fixtures — two deliberate extremes
-
-**`fixtures/monolith-service`** — a 10-file service where `db.ts`, `logger.ts`, and `config.ts` are each imported by every other module. Scores: 3,906 / 3,366 / 2,844. Saves 9,936 tokens/session. Designed to represent the most common anti-pattern.
+**`fixtures/monolith-service`** — a 10-file service where `db.ts`, `logger.ts`, and `config.ts` are each imported by every other module. Scores: 3,906 / 3,366 / 2,844. Saves 9,936 tokens/session. Represents the most common anti-pattern.
 
 **`fixtures/decomposed-app`** — 6 small focused files, each imported by 1–2 consumers. Zero extraction candidates. Confirms the tool gives the correct negative result on already-clean code.
 
+</details>
+
 ---
 
-## When to use this tool
+## What actually drives token waste
 
-| Situation | Expected result |
-|---|---|
-| Monolithic `src/` with shared utilities imported everywhere | High candidate count, large savings |
-| Service with one deep internal module (like tRPC's `unstable-core-do-not-import`) | Many candidates, high per-file scores |
-| Already-decomposed monorepo (like Radix UI) | Few or zero candidates — tool confirms good structure |
-| A file with 1 importer, no matter how large | Score below threshold — correctly not recommended |
-| A tiny utility (< 60 hidden tokens × importers) | Not recommended — overhead exceeds savings |
-| A type-declaration file (types.ts, interfaces.ts) | Near-zero score regardless of size — 2–10% hidden ratio |
+The biggest surprise from real-world data: **file size doesn't predict waste**. What matters is how much of a file is implementation vs. exported API, multiplied by how many files import it.
 
-## Is it worth applying the scaffold?
+A 10,000-token type declaration file with 98% exports barely registers. A 700-token utility module with a large implementation body, imported by 18 files, costs more than almost anything else in the dataset.
 
-**Run `analyze` + `estimate` on any codebase** — it's read-only and takes ~2 seconds. The numbers tell you immediately whether there's a problem worth fixing.
+### Score formula
 
-**Apply the scaffold** when:
-- Score per candidate is well above 500 (meaningful savings, not marginal)
-- The file is stable and unlikely to be heavily restructured soon
-- You run AI sessions against the codebase regularly
+```
+score = (total_tokens − surface_tokens) × importer_count
+```
 
-**Don't apply** when:
-- The file is under active refactoring
-- You only have 1–2 importers per candidate
-- The codebase is already decomposed (tool will tell you this)
+- `total_tokens` — full file token count (tiktoken cl100k_base)
+- `surface_tokens` — only the lines that constitute exported declarations
+- `importer_count` — number of files that import this file
 
-The extraction adds a small maintenance cost: an `index.ts` re-export layer and an extra package in `pnpm-workspace.yaml`. For stable shared infrastructure (loggers, DB clients, config loaders) this is negligible. For rapidly evolving modules, wait until the shape stabilises.
+**Extract when `score > 60`** — that's the overhead of a `package.json` + `index.ts` boilerplate. If the savings don't beat that threshold, the tool says "don't bother".
+
+### Why file size alone tells you nothing
+
+![tokens vs score](docs/img/plot1_tokens_vs_score.svg)
+
+R² = 0.175. TanStack's `types.ts` is 10,521 tokens but scores only 3,128 — 98% of it is surface. `utils(trpc)` at 692 tokens scores 3,492 because its hidden implementation body is large and 18 files import it.
+
+### Why importer count alone isn't enough either
+
+![importers vs score](docs/img/plot2_importers_vs_score.svg)
+
+R² = 0.147. `jsonlStreamProducer` has only 3 importers but scores 8,088 because each import pulls in ~2,696 hidden tokens. `types.ts` has 17 importers but a near-zero score.
+
+### Hidden tokens is the strongest single predictor
+
+![hidden tokens vs score](docs/img/plot3_hidden_tokens_vs_score.svg)
+
+R² = 0.414 — but still only explains ~41% of variance. Score is multiplicative (`hidden × importers`), not linear on either factor alone. Both dimensions matter.
+
+### Break-even: when does extraction pay off?
+
+![break-even](docs/img/plot4_breakeven.svg)
+
+Once a file has more than 60 hidden tokens, even a **single importer** justifies extraction. The curve is `ceil(60 / hidden_tokens)`.
+
+| Hidden tokens | Min importers needed |
+|---:|---:|
+| 10 | 6 |
+| 20 | 3 |
+| 30 | 2 |
+| 60 | 1 |
+| 100+ | 1 |
+
+### Quick estimate without running the tool
+
+```
+predicted_score ≈ file_tokens × hidden_ratio × importer_count
+
+typical hidden_ratio by file type:
+  service / client / adapter files:    60–90%
+  utility / helper files:              50–80%
+  type declaration files (types.ts):    2–10%
+  index / barrel files (index.ts):      0–20%
+```
+
+A 1,000-token service file at 70% hidden ratio imported by 5 files: `700 × 5 = 3,500` — well above the threshold.
+
+---
+
+## How the scaffold works
+
+The scaffold generates:
+- `packages/<name>/src/index.ts` — re-exports only the symbols actually used externally
+- `packages/<name>/package.json` — with `workspace:*` deps if the package imports another candidate
+- `packages/<name>/tsconfig.json` — extends root `tsconfig.base.json`
+
+Import paths in consuming files are rewritten from relative (`../utils/format.ts`) to package specifiers (`@my-app/utils`). Package names are derived from the target project's own `package.json` name field — no configuration needed.
+
+---
 
 ## Development
 
