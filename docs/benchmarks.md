@@ -101,3 +101,63 @@ Date: 2026-04-08 | Tool version: context-pnpm @ main
 | Radix UI `packages/` | 131 | 5 (4%) | **1,591 tkn** |
 
 **Key finding:** The tool correctly distinguishes between codebases that would benefit from extraction (tRPC, TanStack) and one that is already well-decomposed (Radix). The Jaccard-based threshold in ADR-008 is not a magic number — it naturally resolves to "don't bother" when a file has only 1 importer, no matter how large it is.
+
+---
+
+## What actually drives token waste
+
+Analysis across 26 files from 4 codebases (tRPC, TanStack, monolith fixture, sample-app fixture).
+
+### Score formula
+
+```
+score = (total_tokens − surface_tokens) × importer_count
+```
+
+- `total_tokens` — full file token count (tiktoken cl100k_base)
+- `surface_tokens` — only the lines that constitute exported declarations
+- `importer_count` — number of files that import this file
+
+**Extract when `score > 60`** — that's the overhead of a `package.json` + `index.ts` boilerplate.
+
+### OLS regression results
+
+![tokens vs score](img/plot1_tokens_vs_score.svg)
+
+**File size: R² = 0.175.** TanStack's `types.ts` is 10,521 tokens but scores only 3,128 — 98% of it is surface. `utils(trpc)` at 692 tokens scores 3,492 because its hidden body is large and 18 files import it.
+
+![importers vs score](img/plot2_importers_vs_score.svg)
+
+**Importer count: R² = 0.147.** `jsonlStreamProducer` has 3 importers but scores 8,088 because each pulls in ~2,696 hidden tokens. `types.ts` has 17 importers but near-zero score.
+
+![hidden tokens vs score](img/plot3_hidden_tokens_vs_score.svg)
+
+**Hidden tokens: R² = 0.414** — strongest single predictor, but score is multiplicative (`hidden × importers`). Both dimensions matter.
+
+### Break-even curve
+
+![break-even](img/plot4_breakeven.svg)
+
+Once a file has more than 60 hidden tokens, even a **single importer** justifies extraction (`ceil(60 / hidden_tokens)`).
+
+| Hidden tokens | Min importers needed |
+|---:|---:|
+| 10 | 6 |
+| 20 | 3 |
+| 30 | 2 |
+| 60 | 1 |
+| 100+ | 1 |
+
+### Quick estimate without running the tool
+
+```
+predicted_score ≈ file_tokens × hidden_ratio × importer_count
+
+typical hidden_ratio by file type:
+  service / client / adapter files:    60–90%
+  utility / helper files:              50–80%
+  type declaration files (types.ts):    2–10%
+  index / barrel files (index.ts):      0–20%
+```
+
+A 1,000-token service file at 70% hidden ratio imported by 5 files: `700 × 5 = 3,500` — well above the threshold.

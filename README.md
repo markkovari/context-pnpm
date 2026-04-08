@@ -199,39 +199,9 @@ score = (total_tokens − surface_tokens) × importer_count
 
 **Extract when `score > 60`** — that's the overhead of a `package.json` + `index.ts` boilerplate. If the savings don't beat that threshold, the tool says "don't bother".
 
-### What the data shows (across 26 files, 4 real codebases)
+**File size and importer count alone are poor predictors** (R² ≈ 0.15 each). The strongest single predictor is hidden tokens — the implementation body — but score is multiplicative (`hidden × importers`), so both dimensions matter.
 
-**File size is a poor predictor (R² = 0.175).** TanStack's `types.ts` is 10,521 tokens but scores only 3,128 — 98% of it is exported surface. `utils(trpc)` at 692 tokens scores 3,492 because its implementation body is large and 18 files import it.
-
-**Importer count alone is equally poor (R² = 0.147).** `jsonlStreamProducer` has 3 importers but scores 8,088 because each import pulls in ~2,696 hidden tokens. `types.ts` has 17 importers but a near-zero score.
-
-**Hidden tokens (implementation body) is the strongest single predictor (R² = 0.414)** — but score is multiplicative (`hidden × importers`), not linear on either factor alone. Both dimensions matter. The formula is exact by definition.
-
-### Break-even: when does extraction pay off?
-
-Once a file has more than 60 hidden tokens, even a **single importer** justifies extraction (`ceil(60 / hidden_tokens)`).
-
-| Hidden tokens | Min importers needed |
-|---:|---:|
-| 10 | 6 |
-| 20 | 3 |
-| 30 | 2 |
-| 60 | 1 |
-| 100+ | 1 |
-
-### Quick estimate without running the tool
-
-```
-predicted_score ≈ file_tokens × hidden_ratio × importer_count
-
-typical hidden_ratio by file type:
-  service / client / adapter files:    60–90%
-  utility / helper files:              50–80%
-  type declaration files (types.ts):    2–10%
-  index / barrel files (index.ts):      0–20%
-```
-
-A 1,000-token service file at 70% hidden ratio imported by 5 files: `700 × 5 = 3,500` — well above the threshold.
+See [docs/benchmarks.md](./docs/benchmarks.md) for OLS regression plots, the break-even curve, and a prediction model for estimating score without running the tool.
 
 ---
 
