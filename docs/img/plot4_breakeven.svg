@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="460" font-family="monospace,ui-monospace,SFMono-Regular" font-size="12">
+  <rect width="700" height="460" fill="#0d1117"/>
+
+  <text x="350" y="30" fill="#e6edf3" font-size="14" font-weight="bold" text-anchor="middle">Break-even: min importers to justify extraction</text>
+  <text x="350" y="48" fill="#8b949e" font-size="11" text-anchor="middle">ceil(60 / hidden_tokens) — extraction pays off above the curve</text>
+
+  <!-- axes: x=hidden_tokens 0-2000, y=min_importers 0-30 -->
+  <!-- x scale: 70 + hidden*(580/2000) = 70 + hidden*0.29 -->
+  <!-- y scale: 390 - importers*(330/30) = 390 - importers*11 -->
+  <line x1="70" y1="390" x2="650" y2="390" stroke="#30363d" stroke-width="1.5"/>
+  <line x1="70" y1="390" x2="70" y2="60" stroke="#30363d" stroke-width="1.5"/>
+
+  <!-- x ticks: 0, 250, 500, 750, 1000, 1500, 2000 -->
+  <line x1="143" y1="390" x2="143" y2="392" stroke="#30363d"/>
+  <line x1="143" y1="60" x2="143" y2="390" stroke="#21262d" stroke-dasharray="4,4"/>
+  <text x="143" y="408" fill="#8b949e" font-size="10" text-anchor="middle">250</text>
+
+  <line x1="215" y1="390" x2="215" y2="392" stroke="#30363d"/>
+  <line x1="215" y1="60" x2="215" y2="390" stroke="#21262d" stroke-dasharray="4,4"/>
+  <text x="215" y="408" fill="#8b949e" font-size="10" text-anchor="middle">500</text>
+
+  <line x1="288" y1="390" x2="288" y2="392" stroke="#30363d"/>
+  <line x1="288" y1="60" x2="288" y2="390" stroke="#21262d" stroke-dasharray="4,4"/>
+  <text x="288" y="408" fill="#8b949e" font-size="10" text-anchor="middle">750</text>
+
+  <line x1="360" y1="390" x2="360" y2="392" stroke="#30363d"/>
+  <line x1="360" y1="60" x2="360" y2="390" stroke="#21262d" stroke-dasharray="4,4"/>
+  <text x="360" y="408" fill="#8b949e" font-size="10" text-anchor="middle">1k</text>
+
+  <line x1="505" y1="390" x2="505" y2="392" stroke="#30363d"/>
+  <line x1="505" y1="60" x2="505" y2="390" stroke="#21262d" stroke-dasharray="4,4"/>
+  <text x="505" y="408" fill="#8b949e" font-size="10" text-anchor="middle">1.5k</text>
+
+  <line x1="650" y1="390" x2="650" y2="392" stroke="#30363d"/>
+  <text x="650" y="408" fill="#8b949e" font-size="10" text-anchor="middle">2k</text>
+
+  <!-- y ticks: 0,5,10,15,20,25,30 -->
+  <text x="62" y="394" fill="#8b949e" font-size="10" text-anchor="end">0</text>
+
+  <line x1="68" y1="335" x2="70" y2="335" stroke="#30363d"/>
+  <line x1="70" y1="335" x2="650" y2="335" stroke="#21262d" stroke-dasharray="4,4"/>
+  <text x="62" y="339" fill="#8b949e" font-size="10" text-anchor="end">5</text>
+
+  <line x1="68" y1="280" x2="70" y2="280" stroke="#30363d"/>
+  <line x1="70" y1="280" x2="650" y2="280" stroke="#21262d" stroke-dasharray="4,4"/>
+  <text x="62" y="284" fill="#8b949e" font-size="10" text-anchor="end">10</text>
+
+  <line x1="68" y1="225" x2="70" y2="225" stroke="#30363d"/>
+  <line x1="70" y1="225" x2="650" y2="225" stroke="#21262d" stroke-dasharray="4,4"/>
+  <text x="62" y="229" fill="#8b949e" font-size="10" text-anchor="end">15</text>
+
+  <line x1="68" y1="170" x2="70" y2="170" stroke="#30363d"/>
+  <line x1="70" y1="170" x2="650" y2="170" stroke="#21262d" stroke-dasharray="4,4"/>
+  <text x="62" y="174" fill="#8b949e" font-size="10" text-anchor="end">20</text>
+
+  <line x1="68" y1="115" x2="70" y2="115" stroke="#30363d"/>
+  <line x1="70" y1="115" x2="650" y2="115" stroke="#21262d" stroke-dasharray="4,4"/>
+  <text x="62" y="119" fill="#8b949e" font-size="10" text-anchor="end">25</text>
+
+  <line x1="68" y1="60" x2="70" y2="60" stroke="#30363d"/>
+  <text x="62" y="64" fill="#8b949e" font-size="10" text-anchor="end">30</text>
+
+  <text x="360" y="430" fill="#8b949e" font-size="11" text-anchor="middle">Hidden tokens (total − surface)</text>
+  <text x="18" y="230" fill="#8b949e" font-size="11" text-anchor="middle" transform="rotate(-90,18,230)">Min importers needed</text>
+
+  <!-- The break-even curve: y = 60/x (hyperbola)
+       Points: (x, y) → (70+x*0.29, 390-y*11)
+       x=2: y=30 → px=71, py=60
+       x=3: y=20 → px=71, py=170
+       x=4: y=15 → px=72, py=225
+       x=5: y=12 → px=72, py=258
+       x=6: y=10 → px=72, py=280
+       x=10: y=6 → px=73, py=324
+       x=15: y=4 → px=74, py=346
+       x=20: y=3 → px=76, py=357
+       x=30: y=2 → px=79, py=368
+       x=60: y=1 → px=87, py=379
+       x=100: y=1 → px=99, py=379
+       x=200: y=1 → px=128, py=379
+       x=500: y=1 → px=215, py=379
+       x=1000: y=1 → px=360, py=379
+       x=2000: y=1 → px=650, py=379
+  -->
+  <polyline
+    points="71,60 71,170 72,225 72,258 72,280 73,324 74,346 76,357 79,368 87,379 128,379 215,379 360,379 650,379"
+    fill="none" stroke="#f0883e" stroke-width="2.5"/>
+
+  <!-- Fill the "EXTRACT" zone above the curve -->
+  <path d="M71,60 L71,170 L72,225 L72,258 L72,280 L73,324 L74,346 L76,357 L79,368 L87,379 L128,379 L215,379 L360,379 L650,379 L650,60 Z"
+    fill="#3fb950" opacity="0.08"/>
+  <text x="400" y="200" fill="#3fb950" font-size="13" font-weight="bold" opacity="0.8">EXTRACT</text>
+  <text x="400" y="218" fill="#3fb950" font-size="10" opacity="0.7">(score &gt; 60)</text>
+
+  <!-- Fill the "skip" zone below -->
+  <path d="M71,60 L71,170 L72,225 L72,258 L72,280 L73,324 L74,346 L76,357 L79,368 L87,379 L128,379 L215,379 L360,379 L650,379 L650,390 L70,390 L70,60 Z"
+    fill="#f85149" opacity="0.06"/>
+  <text x="400" y="387" fill="#f85149" font-size="11" opacity="0.7">skip (overhead ≥ savings)</text>
+
+  <!-- Real data points plotted on the break-even chart -->
+  <!-- hidden = score/importers, min_importers = ceil(60/hidden)
+       Actual importers = I
+       If I >= min_importers → in EXTRACT zone (green dot above curve)
+       Plot at (hidden, actual_importers)
+  -->
+
+  <!-- procedureBuilder: h=1652, I=5 → px=70+480=550, py=390-55=335 (in extract zone since min=1) -->
+  <circle cx="550" cy="335" r="5" fill="#58a6ff" opacity="0.85"/>
+
+  <!-- jsonlStream: h=2696, I=3 → px capped at 650, py=390-33=357 -->
+  <circle cx="650" cy="357" r="5" fill="#58a6ff" opacity="0.85"/>
+
+  <!-- unstable-core: h=593, I=11 → px=70+172=242, py=390-121=269 (EXTRACT: min=1) -->
+  <circle cx="242" cy="269" r="5" fill="#58a6ff" opacity="0.85"/>
+  <text x="248" y="266" fill="#58a6ff" font-size="9">unstable-core</text>
+
+  <!-- router: h=703, I=7 → px=70+204=274, py=390-77=313 -->
+  <circle cx="274" cy="313" r="5" fill="#58a6ff" opacity="0.85"/>
+
+  <!-- types(trpc): h=371, I=12 → px=70+108=178, py=390-132=258 (EXTRACT) -->
+  <circle cx="178" cy="258" r="5" fill="#58a6ff" opacity="0.85"/>
+
+  <!-- contentType: h=1814, I=2 → px=70+526=596, py=390-22=368 (just above: min=1) -->
+  <circle cx="596" cy="368" r="5" fill="#58a6ff" opacity="0.85"/>
+
+  <!-- utils(trpc): h=194, I=18 → px=70+56=126, py=390-198=192 -->
+  <circle cx="126" cy="192" r="5" fill="#58a6ff" opacity="0.85"/>
+  <text x="132" y="189" fill="#58a6ff" font-size="9">utils(trpc) ← 18 importers</text>
+
+  <!-- query: h=762, I=9 → px=70+221=291, py=390-99=291 -->
+  <circle cx="291" cy="291" r="5" fill="#3fb950" opacity="0.85"/>
+
+  <!-- utils(ts): h=368, I=17 → px=70+107=177, py=390-187=203 -->
+  <circle cx="177" cy="203" r="5" fill="#3fb950" opacity="0.85"/>
+  <text x="130" y="213" fill="#3fb950" font-size="9">utils(ts) ← 17 imp</text>
+
+  <!-- queryClient: h=334, I=13 → px=70+97=167, py=390-143=247 -->
+  <circle cx="167" cy="247" r="5" fill="#3fb950" opacity="0.85"/>
+
+  <!-- queryObserver: h=929, I=4 → px=70+270=340, py=390-44=346 -->
+  <circle cx="340" cy="346" r="5" fill="#3fb950" opacity="0.85"/>
+
+  <!-- types(ts): h=184, I=17 → px=70+53=123, py=390-187=203 (EXTRACT) -->
+  <circle cx="123" cy="203" r="7" fill="#f85149" opacity="0.9"/>
+  <text x="72" y="216" fill="#f85149" font-size="9">types.ts (I=17, h=184)</text>
+
+  <!-- mutation: h=320, I=6 → px=70+93=163, py=390-66=324 -->
+  <circle cx="163" cy="324" r="5" fill="#3fb950" opacity="0.85"/>
+
+  <!-- mutationCache: h=589, I=3 → px=70+171=241, py=390-33=357 -->
+  <circle cx="241" cy="357" r="5" fill="#3fb950" opacity="0.85"/>
+
+  <!-- queryCache: h=491, I=3 → px=70+142=212, py=390-33=357 -->
+  <circle cx="212" cy="357" r="5" fill="#3fb950" opacity="0.85"/>
+
+  <!-- timeoutManager: h=304, I=4 → px=70+88=158, py=390-44=346 -->
+  <circle cx="158" cy="346" r="5" fill="#3fb950" opacity="0.85"/>
+
+  <!-- thenable: h=324, I=3 → px=70+94=164, py=390-33=357 -->
+  <circle cx="164" cy="360" r="5" fill="#3fb950" opacity="0.85"/>
+
+  <!-- annotation: 1-importer floor -->
+  <text x="430" y="373" fill="#8b949e" font-size="9">← once hidden &gt; 60, even 1 importer justifies extraction</text>
+
+  <!-- legend -->
+  <rect x="72" y="65" width="10" height="10" fill="#58a6ff" rx="2"/>
+  <text x="86" y="74" fill="#8b949e" font-size="10">tRPC data point</text>
+  <rect x="72" y="82" width="10" height="10" fill="#3fb950" rx="2"/>
+  <text x="86" y="91" fill="#8b949e" font-size="10">TanStack data point</text>
+  <circle cx="77" cy="101" r="5" fill="#f85149"/>
+  <text x="86" y="105" fill="#8b949e" font-size="10">type-only outlier</text>
+  <line x1="155" y1="65" x2="195" y2="65" stroke="#f0883e" stroke-width="2.5"/>
+  <text x="200" y="69" fill="#8b949e" font-size="10">break-even curve (60/hidden)</text>
+</svg>
