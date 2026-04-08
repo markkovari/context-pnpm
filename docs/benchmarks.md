@@ -108,6 +108,8 @@ Date: 2026-04-08 | Tool version: context-pnpm @ main (JS/JSX support enabled)
 
 Run after adding JS/JSX/MJS/CJS support (`context-pnpm @ main`, 2026-04-08).
 
+> **CJS caveat:** The analyzer extracts exports from ESM `export` declarations only. CommonJS files that use `module.exports = ...` have no ESM export nodes, so their `surfaceTokenCount` is computed as 0 — meaning 100% of their tokens are treated as "hidden". For repos that mix CJS and ESM, this inflates scores for CJS files. The numbers below are **upper-bound estimates** for JS-heavy codebases; TypeScript-only ESM repos (tRPC, TanStack, Radix) in the original three benchmarks are unaffected.
+
 ### Quick summary
 
 | Repo | Path | Files | Candidates | Savings/session |
