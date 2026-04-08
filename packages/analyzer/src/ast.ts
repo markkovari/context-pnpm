@@ -111,22 +111,23 @@ export function parseFile(filePath: string): ParsedFile {
 export function resolveImportPath(
   fromFile: string,
   toSource: string,
-  extensions = ['.ts', '.tsx', '.js', '.jsx']
 ): string | null {
   if (!toSource.startsWith('.')) return null // external package
 
   const base = resolve(dirname(fromFile), toSource)
 
-  // try exact path first (already has extension)
-  for (const ext of extensions) {
-    if (base.endsWith(ext)) return base
-  }
+  // NodeNext / ESM style: imports written as .js but files are .ts on disk.
+  // Strip any existing extension so we can probe all candidates uniformly.
+  const baseWithoutExt = base.replace(/\.(js|jsx|ts|tsx)$/, '')
 
-  // try appending extension
-  for (const ext of extensions) {
-    const candidate = base + ext
+  // Probe order: .ts before .js so TypeScript source is preferred over compiled output.
+  const probeExtensions = ['.ts', '.tsx', '.js', '.jsx']
+
+  // try exact path with each extension
+  for (const ext of probeExtensions) {
+    const candidate = baseWithoutExt + ext
     try {
-      readFileSync(candidate) // cheapest existence check without importing 'fs/promises'
+      readFileSync(candidate)
       return candidate
     } catch {
       // not found, try next
@@ -134,8 +135,8 @@ export function resolveImportPath(
   }
 
   // try index file
-  for (const ext of extensions) {
-    const candidate = resolve(base, `index${ext}`)
+  for (const ext of probeExtensions) {
+    const candidate = resolve(baseWithoutExt, `index${ext}`)
     try {
       readFileSync(candidate)
       return candidate
