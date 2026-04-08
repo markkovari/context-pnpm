@@ -70,17 +70,76 @@ Package names are derived from the target project's own `package.json` name fiel
 
 ---
 
+## What actually drives token waste
+
+Analysis across 26 files from 4 codebases shows that **file size is a poor predictor** of extraction value. The score formula captures the real driver: hidden implementation body × fan-out.
+
+### File size vs. score (R² = 0.175)
+
+![tokens vs score](docs/img/plot1_tokens_vs_score.svg)
+
+TanStack's `types.ts` is 10,521 tokens — the largest file in the dataset — but scores only 3,128 because 98% of it is exported declarations (surface). Meanwhile `utils(trpc)` at 692 tokens scores 3,492 because its implementation body is large relative to its public surface, and 18 files import it.
+
+### Importer count vs. score (R² = 0.147)
+
+![importers vs score](docs/img/plot2_importers_vs_score.svg)
+
+Fan-out alone is equally weak. `jsonlStreamProducer` has only 3 importers but scores 8,088 because each import pulls in ~2,696 hidden tokens. More importers don't guarantee high score if the file is mostly surface.
+
+### Hidden tokens vs. score (R² = 0.414)
+
+![hidden tokens vs score](docs/img/plot3_hidden_tokens_vs_score.svg)
+
+Hidden tokens per importer is the strongest single predictor — but score is multiplicative (`hidden × importers`), so neither variable alone explains more than ~41% of variance. Both factors matter.
+
+### Break-even: minimum importers needed
+
+![break-even](docs/img/plot4_breakeven.svg)
+
+Once `hidden_tokens > 60`, even a **single importer** justifies extraction. The curve is `ceil(60 / hidden_tokens)`. All real data points fall in the EXTRACT zone.
+
+**Lookup table** — minimum importers needed before extraction pays off:
+
+| Hidden tokens | Min importers |
+|---:|---:|
+| 10 | 6 |
+| 20 | 3 |
+| 30 | 2 |
+| 60 | 1 |
+| 100+ | 1 |
+
+### Prediction model
+
+For a file you haven't analysed yet:
+
+```
+predicted_score ≈ file_tokens × hidden_ratio × importer_count
+
+typical hidden_ratio by file type:
+  service / client / adapter files:    60–90%
+  utility / helper files:              50–80%
+  type declaration files (types.ts):    2–10%
+  index / barrel files (index.ts):      0–20%
+```
+
+A 1,000-token service file at 70% hidden ratio imported by 5 files has a predicted score of `700 × 5 = 3,500` — well above the 60-token threshold.
+
+---
+
 ## Benchmarks — real-world monorepos
 
-Run against shallow clones of three popular TypeScript open-source monorepos.
+Run against shallow clones of three popular TypeScript open-source monorepos and two synthetic fixtures.
 
 ### Summary
 
-| Repo | Analysed | Candidates | Saves / session |
+| Codebase | Files | Candidates | Saves / session |
 |---|---:|---:|---:|
-| tRPC `packages/server/src` | 89 files | 56 (63%) | **68,572 tokens** |
-| TanStack Query `packages/query-core/src` | 31 files | 20 (65%) | **34,155 tokens** |
-| Radix UI `packages/` | 131 files | 5 (4%) | **1,591 tokens** |
+| tRPC `packages/server/src` | 89 | 56 (63%) | **68,572 tokens** |
+| TanStack Query `packages/query-core/src` | 31 | 20 (65%) | **34,155 tokens** |
+| `fixtures/monolith-service` | 10 | 3 (30%) | **9,936 tokens** |
+| `fixtures/sample-app` | 5 | 1 (20%) | **234 tokens** |
+| Radix UI `packages/` | 131 | 5 (4%) | **1,591 tokens** |
+| `fixtures/decomposed-app` | 6 | 0 (0%) | 0 |
 
 Pricing reference: Claude Sonnet input at $3 / 1M tokens.
 
@@ -89,7 +148,10 @@ Pricing reference: Claude Sonnet input at $3 / 1M tokens.
 ```
 tRPC server/src       ████████████████████████████████████████████████  68,572
 TanStack query-core   ████████████████████████                          34,155
-Radix UI packages     █                                                   1,591
+monolith fixture      ███████                                            9,936
+Radix UI packages     █                                                  1,591
+sample-app            ·                                                    234
+decomposed-app        ·                                                      0
                       0        10k       20k       30k       40k       70k
 ```
 
@@ -98,21 +160,11 @@ Radix UI packages     █                                                   1,59
 ```
 TanStack query-core   █████████████████████████████████████████████████████  65%
 tRPC server/src       ████████████████████████████████████████████████████   63%
-Radix UI packages     ███                                                      4%
+monolith fixture      ████████████████████                                   30%
+sample-app            ████████████                                           20%
+Radix UI packages     ███                                                     4%
+decomposed-app        ·                                                       0%
                       0%                  25%                 50%           65%
-```
-
-#### File counts: candidates vs total
-
-```
-tRPC server/src      ████████████████████████████ 56 candidates
-                     ████████████████████████████████████████████████████████ 89 total
-
-TanStack query-core  ████████████████████████████████████████ 20 candidates
-                     ██████████████████████████████████████████████████████████████ 31 total
-
-Radix UI packages    ██ 5 candidates
-                     ████████████████████████████████████████████████████████████████████████████████ 131 total
 ```
 
 ---
@@ -159,17 +211,9 @@ types.ts          ████████████████████�
                   0      1k     2k     3k     4k     5k     7k
 ```
 
-| File | Tokens | Importers | Score |
-|---|---:|---:|---:|
-| `query.ts` | 4,980 | 9 | 6,858 |
-| `utils.ts` | 3,245 | 17 | 6,256 |
-| `queryClient.ts` | 4,174 | 13 | 4,342 |
-| `queryObserver.ts` | 5,528 | 4 | 3,716 |
-| `types.ts` | 10,521 | 17 | 3,128 |
-
 Notable: `types.ts` is the largest file (10,521 tokens) but scores fifth because 98% of it is surface — almost no hidden implementation. `utils.ts` scores second despite being half the size, because its implementation body is large relative to what callers use.
 
-**Use case:** A developer building a custom query framework adaptation reads `queryClient.ts` + `query.ts` + `utils.ts` + their mutual deps on every session — roughly 12,400 tokens of reading to access ~500 tokens of public API.
+**Use case:** A developer building a custom query framework reads `queryClient.ts` + `query.ts` + `utils.ts` on every session — roughly 12,400 tokens to access ~500 tokens of public API.
 
 ---
 
@@ -177,16 +221,20 @@ Notable: `types.ts` is the largest file (10,521 tokens) but scores fifth because
 
 Only 5 candidates from 131 files, all with a single importer. This is the **correct answer** — Radix UI is already extensively decomposed into ~30 packages with 1–5 files each and minimal internal coupling.
 
-Score distribution — almost everything is below the 60-token threshold:
-
 ```
 Scores > 60 (extract):  ██ 5 files
 Scores ≤ 60 (skip):     ████████████████████████████████████████████████████████████████ 126 files
 ```
 
-The model's extraction threshold (score > 60) naturally resolves to "don't bother" for single-importer files no matter how large, because duplicating the file's overhead into a new package costs as much as the savings.
-
 **Use case / validation:** If you run this tool on a well-structured monorepo, it should say "nothing to do". Radix confirms this.
+
+---
+
+### Synthetic fixtures — two deliberate extremes
+
+**`fixtures/monolith-service`** — a 10-file service where `db.ts`, `logger.ts`, and `config.ts` are each imported by every other module. Scores: 3,906 / 3,366 / 2,844. Saves 9,936 tokens/session. Designed to represent the most common anti-pattern.
+
+**`fixtures/decomposed-app`** — 6 small focused files, each imported by 1–2 consumers. Zero extraction candidates. Confirms the tool gives the correct negative result on already-clean code.
 
 ---
 
@@ -199,6 +247,23 @@ The model's extraction threshold (score > 60) naturally resolves to "don't bothe
 | Already-decomposed monorepo (like Radix UI) | Few or zero candidates — tool confirms good structure |
 | A file with 1 importer, no matter how large | Score below threshold — correctly not recommended |
 | A tiny utility (< 60 hidden tokens × importers) | Not recommended — overhead exceeds savings |
+| A type-declaration file (types.ts, interfaces.ts) | Near-zero score regardless of size — 2–10% hidden ratio |
+
+## Is it worth applying the scaffold?
+
+**Run `analyze` + `estimate` on any codebase** — it's read-only and takes ~2 seconds. The numbers tell you immediately whether there's a problem worth fixing.
+
+**Apply the scaffold** when:
+- Score per candidate is well above 500 (meaningful savings, not marginal)
+- The file is stable and unlikely to be heavily restructured soon
+- You run AI sessions against the codebase regularly
+
+**Don't apply** when:
+- The file is under active refactoring
+- You only have 1–2 importers per candidate
+- The codebase is already decomposed (tool will tell you this)
+
+The extraction adds a small maintenance cost: an `index.ts` re-export layer and an extra package in `pnpm-workspace.yaml`. For stable shared infrastructure (loggers, DB clients, config loaders) this is negligible. For rapidly evolving modules, wait until the shape stabilises.
 
 ## Development
 
@@ -208,4 +273,4 @@ pnpm test                 # 45 tests
 pnpm -r run typecheck     # tsc --noEmit across all packages
 ```
 
-See [CLAUDE.md](./CLAUDE.md) for architecture details and [docs/plan.md](./docs/plan.md) for the full ADR set.
+See [CLAUDE.md](./CLAUDE.md) for architecture details and [docs/conclusions.md](./docs/conclusions.md) for the full analysis with plots.
