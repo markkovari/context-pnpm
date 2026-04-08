@@ -60,29 +60,34 @@ npx context-pnpm verify    <path>
 npx context-pnpm rebalance <path>
 ```
 
-## When is it worth running?
+## When is it worth it?
 
-**Always worth running `analyze` + `estimate`** — they're read-only, take ~2 seconds, and give you a definitive answer. The tool will tell you "nothing to do" if your codebase is already clean (Radix UI gets zero candidates). If there's waste, you'll see exactly how much.
+### Step 1: always run the audit
 
-**Worth applying the scaffold** when all three are true:
-- The file is shared infrastructure that rarely changes (logger, DB client, config, HTTP client)
-- It's imported by 3+ other files
-- You use AI coding tools on this codebase regularly
+`analyze` and `estimate` are read-only and finish in ~2 seconds. There's no reason not to run them. The output is a number: tokens wasted per session. If that number is zero or near-zero, your codebase is already clean and you're done. If it's in the thousands, you have a decision to make.
 
-**Not worth applying** when:
-- The file is under active refactoring — wait until the shape stabilises
-- It's only imported by 1–2 files — savings won't cover the overhead
-- Scores are all below 500 — marginal gains aren't worth the maintenance cost
+### Step 2: decide whether to extract
 
-The trade-off: extraction adds a thin `index.ts` re-export layer per package. For stable shared infrastructure this is set-and-forget. For fast-moving modules it's friction you don't want.
+Extraction makes sense when a file is both **widely imported** and **implementation-heavy**. The two questions to ask:
 
-| Situation | What the tool says |
+- Is this file stable? (a logger, DB client, config loader, HTTP adapter — things that don't change every sprint)
+- Is it imported by 3 or more other files?
+
+If both are yes and the score is above ~500, extraction pays for itself quickly. If the file is under active development or has only 1–2 importers, leave it alone and re-check later.
+
+### The maintenance cost is real but small
+
+Extraction adds one `index.ts` re-export file per package. For stable shared infrastructure this is set-and-forget overhead. For fast-moving modules it becomes a synchronisation chore — add an export to the source, add it to the re-export, update the workspace. Not catastrophic, but not free either.
+
+The right time to extract is when a module has found its shape. Too early and you're maintaining an extra layer through churn. Too late and you've already spent tokens on waste for months.
+
+| Codebase pattern | Likely outcome |
 |---|---|
-| Monolithic `src/` with widely-imported utilities | High candidate count, large savings — act on it |
-| One deep internal module with many consumers (like tRPC's `unstable-core`) | High per-file scores — strong extraction case |
-| Already-decomposed monorepo (like Radix UI) | Zero or few candidates — confirms good structure |
-| A large file with only 1 importer | Below threshold — correctly skipped |
-| A type-declaration file (types.ts, interfaces.ts) | Near-zero score — types are almost entirely surface |
+| Monolithic `src/` with shared utilities imported everywhere | Many candidates, thousands of tokens saved per session |
+| One deep internal module with many consumers | Few files, but high per-file scores |
+| Already decomposed into small focused modules | Zero or near-zero candidates — nothing to do |
+| Mostly type declaration files | Near-zero scores regardless of size — types are almost entirely surface |
+| Single-importer files throughout | All below threshold — correctly skipped |
 
 ---
 
