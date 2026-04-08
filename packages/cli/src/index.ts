@@ -31,6 +31,6 @@ switch (command) {
     console.error('  estimate <path>               Estimate token savings per Claude session')
     console.error('  scaffold <path> [--apply]     Scaffold workspace packages (dry-run by default)')
     console.error('  verify   <path> [--test]      Verify scaffolded project (pnpm install + tsc)')
-    console.error('  rebalance <path>              Analyse for merge/split/inline/extract opportunities')
+    console.error('  rebalance <path> [--apply]    Analyse for rebalancing opportunities; --apply runs EXTRACTs')
     process.exit(1)
 }

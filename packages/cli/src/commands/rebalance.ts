@@ -1,6 +1,9 @@
-import { resolve, relative } from 'node:path'
+import { writeFileSync, mkdirSync } from 'node:fs'
+import { dirname, resolve, relative } from 'node:path'
 import { buildGraph, freeEncoder } from '@context-pnpm/analyzer'
 import { estimateSavings } from '@context-pnpm/estimator'
+import { generatePackageSpecs, computeRewritesForSpec, updateWorkspaceYaml } from '@context-pnpm/scaffolder'
+import type { PackageSpec } from '@context-pnpm/scaffolder'
 import {
   shouldInline,
   shouldMerge,
@@ -34,14 +37,16 @@ function mergeSurfaceTokens(nodeA: FileNode, nodeB: FileNode): number {
 }
 
 export async function runRebalance(args: string[]): Promise<void> {
+  let apply = false
   const positional: string[] = []
   for (const arg of args) {
-    if (!arg.startsWith('--')) positional.push(arg)
+    if (arg === '--apply') apply = true
+    else if (!arg.startsWith('--')) positional.push(arg)
   }
 
   const targetArg = positional[0]
   if (!targetArg) {
-    console.error('Usage: context-pnpm rebalance <path>')
+    console.error('Usage: context-pnpm rebalance <path> [--apply]')
     process.exit(1)
   }
 
@@ -197,8 +202,59 @@ export async function runRebalance(args: string[]): Promise<void> {
     const netImpact = actions.reduce((n, a) => n + a.tokenImpact, 0)
     console.log()
     console.log(`Net change: ${netImpact.toLocaleString()} tokens/session`)
-    console.log()
-    console.log(`Run 'scaffold --apply' to execute EXTRACT actions.`)
+
+    const extractActions = actions.filter((a) => a.type === 'EXTRACT')
+    if (!apply) {
+      console.log()
+      if (extractActions.length > 0) {
+        console.log(`Run with --apply to execute ${extractActions.length} EXTRACT action(s).`)
+      }
+      return
+    }
+
+    // ── Apply EXTRACT actions ────────────────────────────────────────────────
+    if (extractActions.length === 0) {
+      console.error('\nNothing to apply (no EXTRACT actions).')
+      return
+    }
+
+    const specs = generatePackageSpecs(result.estimates, graph, targetDir)
+
+    const allRewrites = specs.flatMap((spec: PackageSpec) => {
+      const node = graph.files.get(spec.sourceFilePath)
+      const importerFilePaths = node ? [...node.importedBy] : []
+      return computeRewritesForSpec(spec, importerFilePaths)
+    })
+
+    const rewriteMap = new Map<string, { originalContent: string; newContent: string }>()
+    for (const rw of allRewrites) {
+      const existing = rewriteMap.get(rw.filePath)
+      rewriteMap.set(rw.filePath, {
+        originalContent: existing?.originalContent ?? rw.originalContent,
+        newContent: rw.newContent,
+      })
+    }
+
+    for (const spec of specs) {
+      for (const file of spec.files) {
+        mkdirSync(dirname(file.path), { recursive: true })
+        writeFileSync(file.path, file.content, 'utf-8')
+      }
+    }
+
+    for (const [filePath, { newContent }] of rewriteMap) {
+      writeFileSync(filePath, newContent, 'utf-8')
+    }
+
+    const localNames = specs.map((s: PackageSpec) => s.localName)
+    const ws = updateWorkspaceYaml(targetDir, localNames)
+    if (ws.changed) {
+      console.error(`Updated pnpm-workspace.yaml → added ${localNames.join(', ')}`)
+    }
+
+    const totalNewFiles = specs.reduce((n: number, s: PackageSpec) => n + s.files.length, 0)
+    console.error(`\nApplied: ${totalNewFiles} new files, ${rewriteMap.size} import rewrite(s).`)
+    console.error(`Run 'pnpm install' in the target project to register the new packages.`)
   } finally {
     freeEncoder()
   }

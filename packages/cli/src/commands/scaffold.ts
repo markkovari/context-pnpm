@@ -2,7 +2,7 @@ import { writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, resolve, relative } from 'node:path'
 import { buildGraph, freeEncoder } from '@context-pnpm/analyzer'
 import { estimateSavings } from '@context-pnpm/estimator'
-import { generatePackageSpecs, computeRewritesForSpec, formatDiff } from '@context-pnpm/scaffolder'
+import { generatePackageSpecs, computeRewritesForSpec, formatDiff, updateWorkspaceYaml } from '@context-pnpm/scaffolder'
 import type { PackageSpec } from '@context-pnpm/scaffolder'
 import type { ImportGraph } from '@context-pnpm/analyzer'
 
@@ -114,6 +114,13 @@ export async function runScaffold(args: string[]): Promise<void> {
     // Write rewrites
     for (const rw of rewrites) {
       writeFileSync(rw.filePath, rw.newContent, 'utf-8')
+    }
+
+    // Update pnpm-workspace.yaml
+    const localNames = specs.map((s: PackageSpec) => s.localName)
+    const ws = updateWorkspaceYaml(targetDir, localNames)
+    if (ws.changed) {
+      console.error(`Updated pnpm-workspace.yaml → added ${localNames.join(', ')}`)
     }
 
     const totalNewFiles = specs.reduce((n: number, s: PackageSpec) => n + s.files.length, 0)
