@@ -118,10 +118,10 @@ export function resolveImportPath(
 
   // NodeNext / ESM style: imports written as .js but files are .ts on disk.
   // Strip any existing extension so we can probe all candidates uniformly.
-  const baseWithoutExt = base.replace(/\.(js|jsx|ts|tsx)$/, '')
+  const baseWithoutExt = base.replace(/\.(js|jsx|ts|tsx|mjs|cjs)$/, '')
 
   // Probe order: .ts before .js so TypeScript source is preferred over compiled output.
-  const probeExtensions = ['.ts', '.tsx', '.js', '.jsx']
+  const probeExtensions = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs']
 
   // try exact path with each extension
   for (const ext of probeExtensions) {

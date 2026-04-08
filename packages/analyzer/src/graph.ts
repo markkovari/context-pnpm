@@ -23,7 +23,7 @@ export interface ImportGraph {
 export async function buildGraph(rootDir: string): Promise<ImportGraph> {
   const absoluteRoot = resolve(rootDir)
 
-  const filePaths = await glob('**/*.{ts,tsx}', {
+  const filePaths = await glob('**/*.{ts,tsx,js,jsx,mjs,cjs}', {
     cwd: absoluteRoot,
     ignore: [
       '**/node_modules/**',
@@ -33,6 +33,12 @@ export async function buildGraph(rootDir: string): Promise<ImportGraph> {
       '**/*.test.tsx',
       '**/*.spec.ts',
       '**/*.spec.tsx',
+      '**/*.test.js',
+      '**/*.test.jsx',
+      '**/*.spec.js',
+      '**/*.spec.jsx',
+      '**/*.min.js',
+      '**/*.bundle.js',
     ],
     absolute: true,
   })
