@@ -11,7 +11,7 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { resolve, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { mkdirSync, rmSync, existsSync, readFileSync } from 'node:fs'
+import { mkdirSync, rmSync, existsSync, readFileSync, writeFileSync, cpSync } from 'node:fs'
 import { buildGraph, freeEncoder } from '@context-pnpm/analyzer'
 import { estimateSavings } from '@context-pnpm/estimator'
 import {
@@ -181,7 +181,7 @@ describe('e2e: updateWorkspaceYaml', () => {
   it('appends to an existing pnpm-workspace.yaml', () => {
     mkdirSync(TMP_DIR, { recursive: true })
     const yamlPath = resolve(TMP_DIR, 'pnpm-workspace.yaml')
-    require('node:fs').writeFileSync(yamlPath, "packages:\n  - 'packages/existing'\n", 'utf-8')
+    writeFileSync(yamlPath, "packages:\n  - 'packages/existing'\n", 'utf-8')
 
     const result = updateWorkspaceYaml(TMP_DIR, ['utils'])
 
@@ -194,7 +194,7 @@ describe('e2e: updateWorkspaceYaml', () => {
   it('does not duplicate a package already covered by packages/*', () => {
     mkdirSync(TMP_DIR, { recursive: true })
     const yamlPath = resolve(TMP_DIR, 'pnpm-workspace.yaml')
-    require('node:fs').writeFileSync(yamlPath, "packages:\n  - 'packages/*'\n", 'utf-8')
+    writeFileSync(yamlPath, "packages:\n  - 'packages/*'\n", 'utf-8')
 
     const result = updateWorkspaceYaml(TMP_DIR, ['utils'])
 
@@ -204,10 +204,66 @@ describe('e2e: updateWorkspaceYaml', () => {
   it('does not duplicate an already-listed specific package', () => {
     mkdirSync(TMP_DIR, { recursive: true })
     const yamlPath = resolve(TMP_DIR, 'pnpm-workspace.yaml')
-    require('node:fs').writeFileSync(yamlPath, "packages:\n  - 'packages/utils'\n", 'utf-8')
+    writeFileSync(yamlPath, "packages:\n  - 'packages/utils'\n", 'utf-8')
 
     const result = updateWorkspaceYaml(TMP_DIR, ['utils'])
 
     expect(result.changed).toBe(false)
+  })
+})
+
+describe('e2e: scaffold --apply writes correct files to disk', () => {
+  it('writes package files and rewrites imports in a temp copy of sample-app', async () => {
+    // Copy fixture to a temp dir so we can mutate it
+    const tmpApp = resolve(TMP_DIR, 'sample-app')
+    cpSync(FIXTURE_DIR, tmpApp, { recursive: true })
+
+    const graph = await buildGraph(tmpApp)
+    const result = estimateSavings(graph, tmpApp)
+    freeEncoder()
+
+    const specs = generatePackageSpecs(result.estimates, graph, tmpApp)
+    const spec = specs[0]!
+
+    // Write package files
+    for (const file of spec.files) {
+      mkdirSync(dirname(file.path), { recursive: true })
+      writeFileSync(file.path, file.content, 'utf-8')
+    }
+
+    // Write import rewrites
+    const rewrites = computeRewritesForSpec(spec, getImporters(spec, graph))
+    for (const rw of rewrites) {
+      writeFileSync(rw.filePath, rw.newContent, 'utf-8')
+    }
+
+    // Update workspace YAML
+    updateWorkspaceYaml(tmpApp, [spec.localName])
+
+    // ── Assertions ─────────────────────────────────────────────────────────
+
+    // New package files exist
+    expect(existsSync(resolve(tmpApp, 'packages/utils/src/index.ts'))).toBe(true)
+    expect(existsSync(resolve(tmpApp, 'packages/utils/package.json'))).toBe(true)
+    expect(existsSync(resolve(tmpApp, 'packages/utils/tsconfig.json'))).toBe(true)
+
+    // package.json has correct name
+    const pkg = JSON.parse(readFileSync(resolve(tmpApp, 'packages/utils/package.json'), 'utf-8')) as { name: string }
+    expect(pkg.name).toBe('@sample-app/utils')
+
+    // pnpm-workspace.yaml was created and contains the new package
+    const wsYaml = readFileSync(resolve(tmpApp, 'pnpm-workspace.yaml'), 'utf-8')
+    expect(wsYaml).toContain('packages/utils')
+
+    // All 3 importing files now use the package specifier
+    for (const rw of rewrites) {
+      const content = readFileSync(rw.filePath, 'utf-8')
+      expect(content).toContain("from '@sample-app/utils'")
+      expect(content).not.toMatch(/from ['"]\.\.\/utils\/format/)
+    }
+
+    // index.ts re-exports point back to original source
+    const indexContent = readFileSync(resolve(tmpApp, 'packages/utils/src/index.ts'), 'utf-8')
+    expect(indexContent).toMatch(/from ['"].*format\.ts['"]/)
   })
 })
