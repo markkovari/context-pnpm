@@ -48,56 +48,55 @@
   <text x="370" y="450" fill="#8b949e" font-size="11" text-anchor="middle">Total file size (tokens)</text>
   <text x="18" y="240" fill="#8b949e" font-size="11" text-anchor="middle" transform="rotate(-90,18,240)">Extraction score</text>
 
-  <!-- OLS line: y = 0.426*x + 2413
-       x=0: y=2413 → py=410-2413*0.03889=410-93.8=316
-       x=11000: y=2413+0.426*11000=7099 → py=410-7099*0.03889=410-276.2=134 -->
+  <!-- OLS line: y = 0.426*x + 2413 -->
   <line x1="70" y1="316" x2="670" y2="134" stroke="#f0883e" stroke-width="1.5" stroke-dasharray="7,4" opacity="0.7"/>
   <text x="550" y="128" fill="#f0883e" font-size="10">OLS fit (R²=0.175)</text>
 
   <!-- x=70+tokens*0.05455, y=410-score*0.03889 -->
 
   <!-- tRPC: blue #58a6ff -->
-  <!-- procedureBuilder: T=4386,S=8260 → x=309,y=89 -->
+  <!-- procedureBuilder: T=4386,S=8260 → x=309,y=89 — label above -->
   <circle cx="309" cy="89" r="5" fill="#58a6ff" opacity="0.9"/>
-  <!-- jsonlStream: T=3978,S=8088 → x=287,y=95 -->
+  <text x="315" y="80" fill="#58a6ff" font-size="9">procedureBuilder</text>
+  <!-- jsonlStream: T=3978,S=8088 → x=287,y=95 — label above-left -->
   <circle cx="287" cy="95" r="5" fill="#58a6ff" opacity="0.9"/>
-  <text x="238" y="89" fill="#58a6ff" font-size="9">jsonlStream</text>
-  <!-- unstable-core: T=593,S=6523 → x=102,y=156 -->
+  <text x="200" y="86" fill="#58a6ff" font-size="9">jsonlStream</text>
+  <!-- unstable-core: T=593,S=6523 → x=102,y=156 — label right -->
   <circle cx="102" cy="156" r="5" fill="#58a6ff" opacity="0.9"/>
-  <text x="108" y="153" fill="#58a6ff" font-size="9">unstable-core</text>
-  <!-- router: T=3657,S=4921 → x=269,y=219 -->
+  <text x="112" y="153" fill="#58a6ff" font-size="9">unstable-core</text>
+  <!-- router: T=3657,S=4921 → x=269,y=219 — label right -->
   <circle cx="269" cy="219" r="5" fill="#58a6ff" opacity="0.9"/>
-  <text x="275" y="216" fill="#58a6ff" font-size="9">router</text>
-  <!-- types(trpc): T=1231,S=4452 → x=137,y=237 -->
+  <text x="279" y="216" fill="#58a6ff" font-size="9">router</text>
+  <!-- types(trpc): T=1231,S=4452 → x=137,y=237 — no label (crowded) -->
   <circle cx="137" cy="237" r="5" fill="#58a6ff" opacity="0.9"/>
-  <!-- contentType: T=1944,S=3628 → x=176,y=269 -->
+  <!-- contentType: T=1944,S=3628 → x=176,y=269 — no label -->
   <circle cx="176" cy="269" r="5" fill="#58a6ff" opacity="0.9"/>
-  <!-- utils(trpc): T=692,S=3492 → x=108,y=274 -->
+  <!-- utils(trpc): T=692,S=3492 → x=108,y=274 — no label -->
   <circle cx="108" cy="274" r="5" fill="#58a6ff" opacity="0.9"/>
-  <!-- transformResult: T=1163,S=3225 → x=133,y=284 -->
+  <!-- transformResult: T=1163,S=3225 → x=133,y=284 — no label -->
   <circle cx="133" cy="284" r="5" fill="#58a6ff" opacity="0.9"/>
-  <!-- sseProducer: T=2765,S=2193 → x=221,y=325 -->
+  <!-- sseProducer: T=2765,S=2193 → x=221,y=325 — no label -->
   <circle cx="221" cy="325" r="5" fill="#58a6ff" opacity="0.9"/>
-  <!-- incomingMsg: T=1100,S=1842 → x=130,y=339 -->
+  <!-- incomingMsg: T=1100,S=1842 → x=130,y=339 — no label -->
   <circle cx="130" cy="339" r="5" fill="#58a6ff" opacity="0.9"/>
 
   <!-- TanStack: green #3fb950 -->
-  <!-- query: T=4980,S=6858 → x=342,y=143 -->
+  <!-- query: T=4980,S=6858 → x=342,y=143 — label right -->
   <circle cx="342" cy="143" r="5" fill="#3fb950" opacity="0.9"/>
-  <text x="348" y="140" fill="#3fb950" font-size="9">query</text>
-  <!-- utils(ts): T=3245,S=6256 → x=247,y=167 -->
+  <text x="352" y="140" fill="#3fb950" font-size="9">query</text>
+  <!-- utils(ts): T=3245,S=6256 → x=247,y=167 — label above -->
   <circle cx="247" cy="167" r="5" fill="#3fb950" opacity="0.9"/>
-  <text x="253" y="164" fill="#3fb950" font-size="9">utils(ts)</text>
-  <!-- queryClient: T=4174,S=4342 → x=298,y=241 -->
+  <text x="253" y="158" fill="#3fb950" font-size="9">utils(ts)</text>
+  <!-- queryClient: T=4174,S=4342 → x=298,y=241 — no label -->
   <circle cx="298" cy="241" r="5" fill="#3fb950" opacity="0.9"/>
-  <!-- queryObserver: T=5528,S=3716 → x=371,y=265 -->
+  <!-- queryObserver: T=5528,S=3716 → x=371,y=265 — no label -->
   <circle cx="371" cy="265" r="5" fill="#3fb950" opacity="0.9"/>
   <!-- types(ts): T=10521,S=3128 → x=643,y=289 — OUTLIER -->
   <circle cx="643" cy="289" r="7" fill="#f85149" opacity="0.95"/>
-  <text x="575" y="284" fill="#f85149" font-size="9">types.ts ← 10k tok,</text>
-  <text x="575" y="296" fill="#f85149" font-size="9">low score (98% surface)</text>
+  <text x="575" y="278" fill="#f85149" font-size="9">types.ts ← 10k tok,</text>
+  <text x="575" y="290" fill="#f85149" font-size="9">low score (98% surface)</text>
   <line x1="638" y1="286" x2="643" y2="289" stroke="#f85149" stroke-width="1" opacity="0.7"/>
-  <!-- mutation: T=2397,S=1920 → x=201,y=335 -->
+  <!-- mutation: T=2397,S=1920 → x=201,y=335 — no label -->
   <circle cx="201" cy="335" r="5" fill="#3fb950" opacity="0.9"/>
   <!-- mutationCache,queryCache,timeoutManager,thenable: small cluster -->
   <circle cx="164" cy="341" r="5" fill="#3fb950" opacity="0.9"/>
@@ -105,48 +104,45 @@
   <circle cx="133" cy="363" r="5" fill="#3fb950" opacity="0.9"/>
   <circle cx="111" cy="372" r="5" fill="#3fb950" opacity="0.9"/>
 
-  <!-- monolith: orange #ffa657 -->
-  <!-- config: T=1053,S=3906 → x=127,y=258 -->
+  <!-- monolith: orange #ffa657 — labels to the right of dots -->
+  <!-- config: T=1053,S=3906 → x=127,y=258 — label right -->
   <circle cx="127" cy="258" r="6" fill="#ffa657" opacity="0.9"/>
-  <text x="133" y="255" fill="#ffa657" font-size="9">config.ts</text>
-  <!-- db: T=824,S=3366 → x=115,y=279 -->
+  <text x="137" y="255" fill="#ffa657" font-size="9">config.ts</text>
+  <!-- db: T=824,S=3366 → x=115,y=279 — label right -->
   <circle cx="115" cy="279" r="6" fill="#ffa657" opacity="0.9"/>
-  <text x="121" y="276" fill="#ffa657" font-size="9">db.ts</text>
-  <!-- logger: T=652,S=2844 → x=106,y=300 -->
+  <text x="125" y="276" fill="#ffa657" font-size="9">db.ts</text>
+  <!-- logger: T=652,S=2844 → x=106,y=300 — label right -->
   <circle cx="106" cy="300" r="6" fill="#ffa657" opacity="0.9"/>
-  <text x="112" y="297" fill="#ffa657" font-size="9">logger.ts</text>
+  <text x="116" y="297" fill="#ffa657" font-size="9">logger.ts</text>
 
   <!-- sample-app: purple #d2a8ff -->
-  <!-- format: T=543,S=234 → x=100,y=401 -->
+  <!-- format: T=543,S=234 → x=100,y=401 — label right -->
   <circle cx="100" cy="401" r="5" fill="#d2a8ff" opacity="0.9"/>
-  <text x="106" y="398" fill="#d2a8ff" font-size="9">format.ts</text>
+  <text x="110" y="398" fill="#d2a8ff" font-size="9">format.ts</text>
 
-  <!-- decomposed: grey (below threshold) -->
+  <!-- decomposed: grey (below threshold) — label right of cluster -->
   <!-- math: T=196,S=54 → x=81,y=408 -->
   <circle cx="81" cy="408" r="4" fill="#484f58" opacity="0.9"/>
   <!-- types: T=229,S=45 → x=83,y=408 -->
   <circle cx="83" cy="408" r="4" fill="#484f58" opacity="0.9"/>
-  <text x="90" y="405" fill="#484f58" font-size="9">decomposed (skip)</text>
-
-  <!-- procedureBuilder label -->
-  <text x="315" y="86" fill="#58a6ff" font-size="9">procedureBuilder</text>
+  <text x="92" y="405" fill="#484f58" font-size="9">decomposed</text>
 
   <!-- annotation -->
   <text x="400" y="200" fill="#f0883e" font-size="10">File size explains only 17% of variance.</text>
   <text x="400" y="214" fill="#f0883e" font-size="10">Large type files score low; small utility</text>
   <text x="400" y="228" fill="#f0883e" font-size="10">files with many importers score high.</text>
 
-  <!-- legend -->
-  <rect x="72" y="62" width="9" height="9" fill="#58a6ff" rx="1"/>
-  <text x="85" y="70" fill="#8b949e" font-size="10">tRPC</text>
-  <rect x="72" y="76" width="9" height="9" fill="#3fb950" rx="1"/>
-  <text x="85" y="84" fill="#8b949e" font-size="10">TanStack</text>
-  <rect x="130" y="62" width="9" height="9" fill="#ffa657" rx="1"/>
-  <text x="143" y="70" fill="#8b949e" font-size="10">monolith fixture</text>
-  <rect x="130" y="76" width="9" height="9" fill="#d2a8ff" rx="1"/>
-  <text x="143" y="84" fill="#8b949e" font-size="10">sample-app</text>
-  <rect x="235" y="62" width="9" height="9" fill="#484f58" rx="1"/>
-  <text x="248" y="70" fill="#8b949e" font-size="10">decomposed (below threshold)</text>
-  <circle cx="77" cy="93" r="5" fill="#f85149"/>
-  <text x="85" y="97" fill="#8b949e" font-size="10">type-only outlier</text>
+  <!-- legend — bottom centre, single row -->
+  <rect x="72" y="428" width="9" height="9" fill="#58a6ff" rx="1"/>
+  <text x="85" y="436" fill="#8b949e" font-size="10">tRPC</text>
+  <rect x="122" y="428" width="9" height="9" fill="#3fb950" rx="1"/>
+  <text x="135" y="436" fill="#8b949e" font-size="10">TanStack</text>
+  <rect x="197" y="428" width="9" height="9" fill="#ffa657" rx="1"/>
+  <text x="210" y="436" fill="#8b949e" font-size="10">monolith</text>
+  <rect x="268" y="428" width="9" height="9" fill="#d2a8ff" rx="1"/>
+  <text x="281" y="436" fill="#8b949e" font-size="10">sample-app</text>
+  <rect x="353" y="428" width="9" height="9" fill="#484f58" rx="1"/>
+  <text x="366" y="436" fill="#8b949e" font-size="10">decomposed</text>
+  <circle cx="438" cy="432" r="5" fill="#f85149"/>
+  <text x="446" y="436" fill="#8b949e" font-size="10">type-only outlier</text>
 </svg>
