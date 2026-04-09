@@ -1,12 +1,12 @@
 # Benchmarks — real-world monorepo analysis
 
-Run against shallow clones of three popular TypeScript monorepos using:
+Run against shallow clones of popular TypeScript monorepos using:
 ```
 node packages/cli/src/index.ts analyze <path>
 node packages/cli/src/index.ts estimate <path>
 ```
 
-Date: 2026-04-08 | Tool version: context-pnpm @ main
+Date: 2026-04-08 | Tool version: context-pnpm @ main (JS/JSX support enabled)
 
 ---
 
@@ -92,7 +92,7 @@ Date: 2026-04-08 | Tool version: context-pnpm @ main
 
 ---
 
-## Summary
+## Summary — original three
 
 | Repo | Files | Candidates | Savings/session |
 |---|---:|---:|---:|
@@ -101,6 +101,137 @@ Date: 2026-04-08 | Tool version: context-pnpm @ main
 | Radix UI `packages/` | 131 | 5 (4%) | **1,591 tkn** |
 
 **Key finding:** The tool correctly distinguishes between codebases that would benefit from extraction (tRPC, TanStack) and one that is already well-decomposed (Radix). The Jaccard-based threshold in ADR-008 is not a magic number — it naturally resolves to "don't bother" when a file has only 1 importer, no matter how large it is.
+
+---
+
+## Extended benchmarks — 8 additional repos
+
+Run after adding JS/JSX/MJS/CJS support (`context-pnpm @ main`, 2026-04-08).
+
+> **CJS caveat:** The analyzer extracts exports from ESM `export` declarations only. CommonJS files that use `module.exports = ...` have no ESM export nodes, so their `surfaceTokenCount` is computed as 0 — meaning 100% of their tokens are treated as "hidden". For repos that mix CJS and ESM, this inflates scores for CJS files. The numbers below are **upper-bound estimates** for JS-heavy codebases; TypeScript-only ESM repos (tRPC, TanStack, Radix) in the original three benchmarks are unaffected.
+
+### Quick summary
+
+| Repo | Path | Files | Candidates | Savings/session |
+|---|---|---:|---:|---:|
+| Next.js | `packages/next/src` | 1,417 | 892 (63%) | **4,637,240 tkn** |
+| Svelte | `packages/svelte/src` | 366 | 249 (68%) | **1,465,483 tkn** |
+| Vite | `packages/vite/src` | 164 | 107 (65%) | **1,399,796 tkn** |
+| Vue | `packages/runtime-core/src` | 397 | 91 (23%) | **689,936 tkn** |
+| Prisma | `packages/client/src` | 65 | 54 (83%) | **123,399 tkn** |
+| Redwood | `packages/router/src` | 45 | 33 (73%) | **28,726 tkn** |
+| Remix | `packages/fetch-router/src` | 14 | 6 (43%) | **7,821 tkn** |
+| Radix UI | `packages/` | 131 | 5 (4%) | **1,591 tkn** |
+
+```
+Next.js           ████████████████████████████████████████████████  4,637,240
+Svelte            █████████████████                                  1,465,483
+Vite              █████████████████                                  1,399,796
+Vue               ████████                                             689,936
+Prisma            █                                                    123,399
+Redwood           ·                                                     28,726
+Remix             ·                                                      7,821
+Radix UI          ·                                                      1,591
+                  0        500k      1M       1.5M      2M        4.5M
+```
+
+---
+
+### Next.js — `packages/next/src`
+
+| Metric | Value |
+|---|---|
+| Files analysed | 1,417 |
+| Extraction candidates | 892 (63%) |
+| Not worth extracting | 525 (37%) |
+| **Tokens saved / session** | **4,637,240** |
+| Approx. cost saved / session | $13.91 (@ $3/Mtok Claude Sonnet) |
+
+**Observation:** Next.js `packages/next/src` is the largest codebase in the dataset by a wide margin. It is a deeply interconnected monolith — server infrastructure, client runtime, CLI tooling, and build system co-located in one package. The sheer file count (1,417) and dense cross-imports mean that an AI session reading any entry point drags in enormous amounts of unrelated internals. The 63% extraction rate mirrors tRPC and Vite, suggesting this ratio is a property of "large monolithic src/" codebases in general.
+
+---
+
+### Svelte — `packages/svelte/src`
+
+| Metric | Value |
+|---|---|
+| Files analysed | 366 |
+| Extraction candidates | 249 (68%) |
+| Not worth extracting | 117 (32%) |
+| **Tokens saved / session** | **1,465,483** |
+| Approx. cost saved / session | $4.40 (@ $3/Mtok Claude Sonnet) |
+
+**Observation:** Svelte's compiler and runtime are co-located in one package, with the compiler's AST transformation stages importing each other heavily. JS support was required — Svelte's runtime uses `.js` files directly. The 68% extraction rate is the second-highest across all repos, suggesting the Svelte codebase has a large hidden-implementation body relative to its exported surface.
+
+---
+
+### Vite — `packages/vite/src`
+
+| Metric | Value |
+|---|---|
+| Files analysed | 164 |
+| Extraction candidates | 107 (65%) |
+| Not worth extracting | 57 (35%) |
+| **Tokens saved / session** | **1,399,796** |
+| Approx. cost saved / session | $4.20 (@ $3/Mtok Claude Sonnet) |
+
+**Observation:** Vite's build pipeline (`node/` subdirectory) contains large plugin, optimizer, and server files that are each imported by multiple consumers. Despite being smaller than Next.js (164 vs 1,417 files), Vite's per-file hidden-token density is high — many files are 2,000–8,000 tokens with a small exported surface.
+
+---
+
+### Vue — `packages/runtime-core/src`
+
+| Metric | Value |
+|---|---|
+| Files analysed | 397 |
+| Extraction candidates | 91 (23%) |
+| Not worth extracting | 306 (77%) |
+| **Tokens saved / session** | **689,936** |
+| Approx. cost saved / session | $2.07 (@ $3/Mtok Claude Sonnet) |
+
+**Observation:** Vue `runtime-core` has a notably lower extraction rate (23%) than the other large repos. This reflects Vue's architecture: many files are type-heavy declaration files or focused single-concern modules with a high surface/total ratio. The 77% "not worth extracting" rate means Vue already has better API/implementation separation than most, even within a monolithic package.
+
+---
+
+### Prisma — `packages/client/src`
+
+| Metric | Value |
+|---|---|
+| Files analysed | 65 |
+| Extraction candidates | 54 (83%) |
+| Not worth extracting | 11 (17%) |
+| **Tokens saved / session** | **123,399** |
+| Approx. cost saved / session | $0.37 (@ $3/Mtok Claude Sonnet) |
+
+**Observation:** Prisma Client has the highest extraction rate (83%) of any repo in the dataset. Its generated client code, query engine bindings, and type system utilities are tightly interconnected — almost every file imports implementation details from multiple others. Small file count (65) but extremely high hidden-token density per file.
+
+---
+
+### Redwood — `packages/router/src`
+
+| Metric | Value |
+|---|---|
+| Files analysed | 45 |
+| Extraction candidates | 33 (73%) |
+| Not worth extracting | 12 (27%) |
+| **Tokens saved / session** | **28,726** |
+| Approx. cost saved / session | $0.09 (@ $3/Mtok Claude Sonnet) |
+
+**Observation:** Redwood Router is a moderately-sized package with a high extraction rate (73%). Router internals (history, matching, context) are imported across many consumer files. Savings are meaningful at 28,726 tokens/session — comparable to what a well-structured extraction plan would save.
+
+---
+
+### Remix — `packages/fetch-router/src`
+
+| Metric | Value |
+|---|---|
+| Files analysed | 14 |
+| Extraction candidates | 6 (43%) |
+| Not worth extracting | 8 (57%) |
+| **Tokens saved / session** | **7,821** |
+| Approx. cost saved / session | $0.02 (@ $3/Mtok Claude Sonnet) |
+
+**Observation:** Remix `fetch-router` is a small, focused package. The 43% extraction rate and modest savings (7,821 tokens) reflect its intentional narrowness — Remix has already decomposed its routing layer into a separate package, which is exactly the pattern this tool recommends. This is a partial "already clean" result analogous to Radix UI.
 
 ---
 
